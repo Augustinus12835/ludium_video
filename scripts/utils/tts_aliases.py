@@ -125,7 +125,7 @@ _GATE = [(a, _written_regex(a)) for a in ALIASES]
 
 def find_unaliased(text: str, math: bool = True) -> List[Tuple[str, str]]:
     """[(written token, alias to write instead)] for every written form in `text`.
-    math=False skips scope="math" entries (humanities / Latin narration)."""
+    math=False skips scope="math" entries (narration-only scripts)."""
     out = []
     for a, rx in _GATE:
         if a.scope == "math" and not math:

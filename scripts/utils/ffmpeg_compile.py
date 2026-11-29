@@ -138,7 +138,7 @@ def still_segment_cmd(image: Path, n_frames: int, out_path: Path,
 def clip_segment_cmd(clip: Path, n_frames: int, out_path: Path,
                      crf: str = "21", extra_vf: str = "",
                      pad_style: str = "clone") -> List[str]:
-    """An existing mp4 (Manim/Remotion) fitted to exactly n_frames.
+    """An existing mp4 (Manim) fitted to exactly n_frames.
 
     `tpad` clones the last frame so a clip that runs a hair SHORT still fills
     its span instead of ending early and dragging every later cut out of sync.

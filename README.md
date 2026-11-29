@@ -1,26 +1,24 @@
 # Ludium Video
 
-An AI pipeline that turns lectures and books into narrated educational videos, driven end to end
-from [Claude Code](https://claude.com/claude-code).
+An AI pipeline that turns lectures and textbooks into narrated math and technical videos, driven
+end to end from [Claude Code](https://claude.com/claude-code). It makes the courses on
+**[ludium.ai](https://ludium.ai)**.
 
 | Mode | For | Visuals |
 |---|---|---|
-| `--math` / `--technical` | calculus, linear algebra, physics, finance, CS | Manim animation per frame; every calculation checked with SymPy |
-| `--folio` | history, philosophy, literature | ~20-min documentary episodes as an illustrated book of engravings |
+| `--math` | calculus, linear algebra, probability, proofs | Manim animation per frame; every calculation checked with SymPy |
+| `--technical` | physics, finance, CS, engineering | the same, plus diagrams and traced code |
 
 Narration comes from ElevenLabs, Cartesia, HeyGen or **Drama 3** (open weights, on your own
 [Modal](https://modal.com) GPU). Animations and subtitles sync to it word by word.
 
 ## See it
 
-- **[The Video That Made Itself](https://www.youtube.com/watch?v=x-iBXDS6faQ)**: the math/technical
-  pipeline, explained by a video it made. *(It says you need an ElevenLabs subscription; the
+- **[The Video That Made Itself](https://www.youtube.com/watch?v=x-iBXDS6faQ)**: the pipeline,
+  explained by a video it made. *(It says you need an ElevenLabs subscription; the
   provider is now your choice, and Drama 3 can run free — see below.)*
-- **[From Book to Documentary](https://www.youtube.com/watch?v=v2g8pILvm10)**: the folio pipeline,
-  and how each script and picture is checked.
-- **[Plato's Republic, Episode 1](https://www.youtube.com/watch?v=rkzo8eYfgPY)**: a folio episode
-  from an open textbook.
-- More on the [Ludium YouTube channel](https://www.youtube.com/@LudiumAI).
+- The finished courses, with notebooks and exercises, are on [ludium.ai](https://ludium.ai); the videos
+  are on the [Ludium YouTube channel](https://www.youtube.com/@LudiumAI).
 
 ## How it works
 
@@ -55,7 +53,6 @@ You need a **Claude subscription** (Pro or Max) and **one TTS provider**.
    ```
    /run-pipeline https://www.youtube.com/watch?v=... --math        # pure math
    /run-pipeline inputs/my_recording.mp4 --technical               # science, finance, CS, engineering
-   /run-pipeline https://www.youtube.com/watch?v=... --folio       # humanities
    ```
 
 Sources: a YouTube URL, a video or audio file, a PDF or Markdown book chapter, or a PPTX deck
@@ -96,51 +93,6 @@ Licence: [Fish Audio Community License](https://huggingface.co/fishaudio/drama-3
 commercial use under US$500k annual revenue, with a "Built with Fish Audio" credit. Clone only
 voices you have consent to use. Check current prices at [modal.com/pricing](https://modal.com/pricing).
 
-## On-screen presenter (optional)
-
-A **lip-synced presenter from one photo** (you, a consenting colleague, or a drawn character):
-large beside the visuals in the opening hook, then in a corner window (bottom right in Manim
-videos; top right in folio, on a square of the book's paper). A subagent *directs*
-it, giving sentences an expression with a teaching job, and frames keep its zones clear.
-Example: [Single Variable Calculus 1.1 in Japanese](https://www.youtube.com/watch?v=lp75FjCqTZ0),
-presented by the anime tutor ルミ.
-
-Runs on Modal: the hook on [LongCat-Video-Avatar 1.5](https://huggingface.co/meituan-longcat/LongCat-Video-Avatar-1.5)
-(MIT), the corner window on [SoulX-FlashTalk-14B](https://huggingface.co/Soul-AILab/SoulX-FlashTalk-14B)
-(Apache-2.0) — about US$5 per 10-minute video. Off unless you pass `--presenter`.
-
-1. `pip install modal 'rembg[cpu]' && modal setup`, then
-   `python scripts/longcat_avatar_modal.py download` (~57 GB) and
-   `python scripts/flashtalk_modal.py download` (~54 GB).
-2. `python scripts/presenter.py setup my_photo.jpg` writes `inputs/presenter/default/`. Use a sharp,
-   well-lit, front-facing photo, waist up. Describe the person in one sentence
-   in `presenter.json` → `"look"`.
-
-| Cost per 10-min video (Oct 2026) | |
-|---|---|
-| Hook + window (FlashTalk) | ~US$5 (a LongCat window ~US$16) |
-| Hook only (`--presenter-hook-only`) | ~US$2.40 |
-
-Clips regenerate only when their narration or direction changes.
-
-## Humanities (folio) setup
-
-| Need | For |
-|---|---|
-| `OPENAI_API_KEY` | plates, portraits, objects (`gpt-image-2.5-sunburst`, no fallback) |
-| `GOOGLE_CLOUD_API_KEY` | optional: prompted maps (grounded Gemini; data maps need no key); motion plates (Gemini Omni Flash) |
-| Node.js 18+, `cd remotion && npm ci` | rendering with [Remotion](https://www.remotion.dev) |
-
-Maps are free and geographically exact: `scripts/geo_map.py` renders them from
-[Natural Earth](https://www.naturalearthdata.com) (public domain) and
-[AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (mostly public-domain SRTM/GMTED/ETOPO;
-a few regional sources ask for a credit line — e.g. EU-DEM in Europe: see the
-[tile attribution notes](https://github.com/tilezen/joerd/blob/master/docs/attribution.md)).
-
-Images cost ~US$10–12 per 20-minute episode. Motion plates (`scripts/folio_motion.py`) are off by
-default (~US$1.10 per 10 s). To split a book into episodes, write a manifest like
-`docs/examples/plato_republic_episodes.json`.
-
 ## More
 
 - `CLAUDE.md`: modes, everyday fixes (a frame, a sentence, subtitles), script reference.
@@ -148,5 +100,4 @@ default (~US$1.10 per 10 s). To split a book into episodes, write a manifest lik
 
 ## License
 
-MIT, see [LICENSE](LICENSE). Bundled fonts: SIL Open Font License / Apache 2.0
-(`remotion/public/fonts/licenses/`).
+MIT, see [LICENSE](LICENSE).

@@ -22,11 +22,10 @@ LLM step (clean, segment, script, verify_math, color_scheme, color_plan, manim c
 `scripts/pipeline.py` runs the deterministic steps (transcribe, tts,
 animate-render of pre-authored sources, compile, subtitle) and halts with the
 exact `render_step_prompt.py` command when it reaches a subagent-authored step.
-The only paid external service the math/technical pipeline needs is ONE TTS provider —
+The only paid external service the pipeline needs is ONE TTS provider —
 ElevenLabs, Cartesia or HeyGen (`TTS_PROVIDER`) — or none: `drama3` runs open weights on Modal's
 US$30/month free GPU credit. ElevenLabs Scribe is optional, used only to
-transcribe an audio/video file or a caption-less YouTube video; the folio (humanities) pipeline
-adds image generation (see "Folio").
+transcribe an audio/video file or a caption-less YouTube video.
 
 ## Project Structure
 
@@ -35,9 +34,7 @@ ludium_video/
 ├── pipeline/                  # Output by lecture (e.g. pipeline/Calculus_1_Lecture_01/Video-1/)
 ├── inputs/                    # Source files you provide
 ├── scripts/                   # Pipeline scripts
-├── templates/                 # Manim system prompt, teaching style guide, folio director/scene prompts
-├── remotion/                  # Folio render harness (src/folio.tsx, fonts, paper textures)
-├── docs/                      # walkthroughs and examples
+├── templates/                 # Manim system prompt, teaching style guide
 └── .env                       # API keys (NEVER commit)
 ```
 
@@ -98,7 +95,7 @@ wrote into the prose.)
 
 ### Pipeline Modes
 
-Three modes. Math is auto-detected from folder prefixes (`Calculus_`,
+Two modes. Math is auto-detected from folder prefixes (`Calculus_`,
 `Single_Variable_Calculus_`, `Multivariable_Calculus_`, `Linear_Algebra_`,
 `Statistics_`, `Probability_`, `Differential_Equations_`); otherwise pass a
 flag explicitly.
@@ -120,103 +117,6 @@ flag explicitly.
   engineering, physics). Frame classes are `math`/`code`/`visual`: math frames
   get `math_steps` + SymPy, code frames get `code_steps` (traced execution) and
   the Manim code-block layout, visual frames are free-form.
-- **Folio** (`--folio`) — humanities (history, philosophy, literature, religion). See below.
-
-### Folio (humanities)
-
-Narration-first documentary with a Remotion "book of plates" visual track. Playbook:
-`.claude/skills/run-pipeline/references/phase-b-folio.md`.
-
-- **Sources:** any input the other modes take — e.g. a recorded lecture course (your own, or
-  Open Yale Courses → transcribe → clean) or a book divided into ~20-minute episodes by a manifest (worked example
-  `docs/examples/plato_republic_episodes.json`: `scripts/obp_pdf_to_markdown.py` turns a
-  publisher PDF with a text layer into per-section Markdown; `clean_book_chapter.py --manifest`
-  with the `commentary` profile composes and cleans one episode). Details:
-  run-pipeline `references/sources.md` "Humanities sources".
-- **Segmentation:** a few LONG ~20-min videos, ~4,000 cleaned words each (3,000–5,000; the
-  script narrates ~75% of its dossier at 150 words/min). `pipeline.py run <L> --folio` sizes it
-  (`segment_concepts.target_video_count`); one video → `segment_concepts.py <L> --single-video
-  --folio`, more → `render_step_prompt.py segment --folio`.
-- **Two-stage scripts:** `content.txt` is a research DOSSIER with `[P1]…[Pn]` IDs.
-  `render_step_prompt.py argument --mode folio` → `argument.json` (thesis, 3–6 movements,
-  evidence by P-id, cut list), reviewed against the dossier (round 0); then
-  `render_step_prompt.py script --mode folio` injects the approved map and asks for ~75% of the
-  dossier's length, each frame tagged `movement` + `sources`. `audit_script.py` BLOCKs a
-  ≥10-word verbatim run outside quotes and CHECKs overlap, length ratio, unsourced figures,
-  filler, cadence and movement shape; `--argument` checks the map alone.
-- **Visual track (after TTS):** `build_narration_timeline.py` → a director subagent writes
-  `folio.json` (world, cast, 3–5 scenes/min on verbatim anchors, 6–10 generated assets/min,
-  an `off_screen` list, `"canvas": "4k"`) → `folio.py place` / `audit` → `folio.py assets` (gpt-image-2.5, required;
-  maps from real elevation data by `scripts/geo_map.py` ($0; `"bbox"` + `"pins"`, exact overlay
-  positions from `folio.py pins`; grounded Gemini Pro only for a moved period coastline or far-north
-  windows); every image normalised to one sepia duotone, objects become ink
-  cutouts) → scene-author subagents write free-form `frames/scene_NN.tsx` against
-  `remotion/src/folio.tsx` after LOOKING at the assets, iterating on `folio.py still --auto` →
-  `folio.py lint` / `render` / `sheet` / `compile` → `generate_subtitles.py`. Captions are
-  burned in, word by word, in a reserved band (y 872–1006).
-- **Plates are 4K canvases with a camera:** `"canvas": "4k"` makes every plate and map
-  3840×2160, and `<Plate camera={[{at, on, zoom, dur}]}>` travels the picture to whatever the
-  narration names (a building part by part, speaker ↔ listener cuts, reveals) instead of
-  labelling it. Coordinates stay in 1920×1080 image space; `folio.py lint` warns when a zoom
-  exceeds what the canvas holds, and errors on a camera stop that cuts the framed subject's
-  face (YuNet face boxes, `scripts/utils/plate_faces.py`).
-- **Motion plates (optional, off by default):** a WIDE scene with generic, continuous motion
-  (armies, fleets, crowds, work seen from afar, a camera move through a place — never
-  close-ups or choreographed action) can become a moving engraved plate: a Three.js proxy
-  (`scripts/motion_proxy/`) restyled by Gemini Omni Flash (~US$1.10 per 10 s), played by
-  `<Motion>`. `scripts/folio_motion.py`; playbook Stage 5b. Omni is still unstable, so run it
-  only when you want motion in an episode.
-- `pipeline.py … --folio` runs transcribe/clean/segment and TTS; its animate/compile steps
-  halt with a pointer to the playbook. Setup: Node.js 18+, `cd remotion && npm ci`.
-
-### On-screen presenter (optional, opt-in)
-
-A lip-synced presenter made from ONE photo, for any mode (`/run-pipeline … --presenter`;
-playbook `.claude/skills/run-pipeline/references/presenter.md`). Rendered on chroma green on
-Modal — the hook by LongCat-Video-Avatar 1.5 (`scripts/longcat_avatar_modal.py`), the corner
-window by SoulX-FlashTalk-14B (`scripts/flashtalk_modal.py`); `scripts/presenter.py` plans,
-generates and keys it. Example: https://www.youtube.com/watch?v=lp75FjCqTZ0 (Japanese).
-
-- **Hook** = the first frame, the presenter large on the right (x ≥ 1180 px; LongCat 720p, H200),
-  face-only; **wipe** = every later frame, head and shoulders — FlashTalk 480×480, ONE clip per
-  frame, all of a video's clips in ONE H100 container: lip-sync, expressions, nods, no hands.
-  Manim: a 380 px navy window bottom-right (x ≥ 1504, y ≥ 664 px). Folio: a 334 px square of the
-  folio paper with the chrome's double hairline in the TOP-RIGHT corner (box 1530,56; reserved
-  x ≥ 1496, y ≤ 424 — the top of a folio screen is quiet, the captions and the action live low),
-  each frame dissolving 0.3 s from the previous frame's last picture. `enable --no-wipe` = hook only;
-  `enable --longcat-wipe` = the older waist-up LongCat window with hand gestures (~6× the cost,
-  gestures unreliable: sticky poses, ghost hands, drawn-in captions in long clips).
-- **Opt-in per lecture:** `presenter.py setup PHOTO` once (rembg cut-out →
-  `inputs/presenter/<name>/hook.png` + `wipe_head.png` (+ `wipe.png` for a LongCat wipe) on green + `presenter.json` with a `look`
-  sentence), then `presenter.py enable pipeline/<L>` BEFORE frames are authored. The marker
-  `pipeline/<L>/presenter.json` is what every hook checks; without it nothing changes.
-- **Zones are reserved where visuals are authored:** `render_step_prompt.py manim` appends a
-  Presenter layout section (first frame: everything at x < 1.4; later frames: nothing in
-  x > 4.0 ∧ y < −0.9); `folio.py prompt direct|scenes` append `templates/folio_presenter_addendum.md`
-  + the hook scenes; `audit_frames.py` outlines the live zone in red on its stills.
-- **Folio specifics:** `folio.json` carries `"presenter": true` (every plate prompt gets a calm
-  upper-right corner) and each plate shown during the hook `"hook": true` (its prompt puts the
-  subject in the left three-fifths and continues the scene, quiet but fully drawn, across the right
-  two-fifths, so the presenter stands inside the picture); `folio.py audit` errors on either
-  missing. The stage (`data.presenter` in `folio.tsx`, `usePresenter()`) hides the right-hand
-  chrome during the hook, narrows the captions to the left of the figure, and moves the plate
-  numeral left of the window. `folio.py still` composites the presenter's actual keyed picture
-  where the compile will put it, plus the red zone (`--bare` = outline only).
-- **Directed, not decorative:** `presenter.py prompt` → a subagent writes
-  `Video-N/presenter/directions.json` (`{frame, anchor, face?, gesture?}` on a verbatim phrase;
-  faces each with a teaching job — in a folio video a storyteller's: curious question, surprised
-  turn, serious death or defeat, confident verdict, delighted clever stroke — `nod` the only gesture with a FlashTalk wipe — it switches its
-  prompt per 1.12 s chunk; the hook face-only). `presenter.py plan` gates it. (LongCat wipe: hand
-  gestures, ONE per frame — it holds a pose once taken — and a split just before the gesture.)
-- **Clips are digest-cached** (audio + direction + picture + prompt): only changed frames
-  regenerate. (LongCat wipe only: `presenter.py hands` flags a hand left floating after its
-  gesture; `reset` adds one cross-faded clip from rest.)
-- **Compile** (`compile_video.py`, `folio.py compile`) refuses while a clip is missing or stale,
-  then keys hook + window over the cut (the window track is rebuilt when its path-free digest —
-  wipe plan, clip digests, look — no longer matches; one frame per ffmpeg, joined by concat); `final_video_board.mp4` keeps the visuals-only cut and
-  `--no-presenter` compiles only that.
-- **Cost:** hook ≈ US$0.075/s (≈ US$2.40 for 30 s); FlashTalk wipe ≈ US$0.003/s + ~3 min start-up
-  per video (≈ US$2.50 per 10 min) — ≈ US$5 per 10-minute video (a LongCat wipe ≈ US$16).
 
 ### Recompiling Video
 
@@ -356,7 +256,7 @@ alias the subtitles map back must be one token.
 `TTS_PROVIDER` in `.env` — `elevenlabs` (the fallback when unset), `cartesia` (SSE endpoint,
 word timestamps on the narration's own tokens), `heygen` (streaming endpoint with
 timestamps) or `drama3` (below); `--profile <provider>` overrides it for one run. Each provider reads its key and voice from `.env` and returns the same
-mp3 + word-timestamp shape, so animate, subtitles and folio need no changes.
+mp3 + word-timestamp shape, so animate and subtitles need no changes.
 `audio/tts_meta.json` records provider/voice/model: a resumed video finishes in that narrator,
 `pipeline.py` keeps one narrator per lecture, and `fix_tts_sentence.py` re-voices sentences in
 the recorded voice (no meta = ElevenLabs).
@@ -454,7 +354,7 @@ fallback transcription — compile and subtitle must run serially.
 | `clean_book_chapter.py` | Scaffold a book-chapter clean (.adoc/.md/.txt → clean_prompt.txt for a subagent) |
 | `clean_slides_pptx.py` | Scaffold a PPTX-deck clean (extract + clean_prompt.txt for a subagent) |
 | `segment_concepts.py` | Materialize segmentation: `--apply RESPONSE.json` or `--single-video` |
-| `generate_scripts.py` | Script prompt templates (math/technical/folio) + argument-map helpers |
+| `generate_scripts.py` | Script prompt templates (math/technical) |
 | `verify_math.py` | SymPy helpers for math verification |
 | `generate_tts_elevenlabs.py` | TTS audio + exact word timestamps — ElevenLabs (default), `--profile cartesia` / `heygen` / `drama3` |
 | `tts_drama3_batch.py` | Drama 3: voice many videos/lectures in ONE Modal GPU session (the cheap way) |
@@ -464,16 +364,8 @@ fallback transcription — compile and subtitle must run serially.
 | `generate_math_animation.py` | Render pre-authored `frame_N_manim.py` in parallel; color-link lint |
 | `preflight_manim.py` / `lint_manim_t2c.py` | Manim authoring preflight + t2c lint helpers |
 | `compile_video.py` | Compile frames + audio into final_video.mp4 |
-| `build_narration_timeline.py` | Folio: stack per-frame word timestamps into one narration timeline |
-| `folio.py` | Folio: place · audit · assets · refinish · grid · pins · contact · prompt · still · lint · render · sheet · compile · status |
-| `geo_map.py` | Data maps for folio: lon/lat bbox → engraved map from Natural Earth / AWS terrain tiles ($0) + exact pin positions (`render` · `pins`) |
-| `folio_motion.py` | Folio motion plates (optional): Three.js proxy → Gemini Omni Flash clip → `<Motion>` (cues · proxy · ref · gen · extend · fit · sheet; kit `scripts/motion_proxy/`) |
-| `presenter.py` | Optional on-screen presenter: setup · enable · prompt · plan · generate · hands · reset · zones (overlay runs inside compile) |
-| `longcat_avatar_modal.py` | LongCat-Video-Avatar 1.5 on Modal — the presenter hook (720p H200; 480p H100 for an opt-in LongCat wipe), per-segment prompts; `download` once |
-| `flashtalk_modal.py` | SoulX-FlashTalk-14B on Modal — the presenter's corner window (480×480 H100, one container per video, prompt schedule per 1.12 s chunk); `download` once |
-| `obp_pdf_to_markdown.py` | Open-textbook PDF (text layer) → per-section markdown + footnotes + `sections.json` |
 | `generate_subtitles.py` | SRT subtitles from stored word timestamps (Scribe fallback) |
-| `audit_script.py` | Mechanical script QA before review: cues, margins, gaps, scope gate, TTS; folio dossier checks; `--argument` (`--self-test`) |
+| `audit_script.py` | Mechanical script QA before review: cues, margins, gaps, scope gate, TTS (`--self-test`) |
 | `audit_figure_updates.py` | Dated-lecture gate: trace every `figure_updates.json` refresh into `content_cleaned.txt`, require `source_url` (`--self-test`) |
 | `audit_frames.py` | Frame visual-QA: contact sheets + full-res busy-moment stills |
 | `utils/narration_check.py` | Pre-TTS gate: detects TTS-unsafe tokens in spoken narration |
@@ -483,7 +375,7 @@ fallback transcription — compile and subtitle must run serially.
 | `utils/verify_prompts.py` | verify_math / verify_code / color_plan prompt constants |
 | `utils/stt.py` | ElevenLabs Scribe transcription (optional: audio/video files and caption-less YouTube) |
 | `utils/script_parser.py` | script.json/script.md load/save |
-| `utils/ffmpeg_compile.py` | Segment-wise ffmpeg encode + concat demuxer (bounded memory; used by `folio.py compile`) |
+| `utils/ffmpeg_compile.py` | Segment-wise ffmpeg encode + concat demuxer (bounded memory) |
 
 ## API Keys (.env)
 
@@ -497,11 +389,4 @@ HEYGEN_API_KEY= / HEYGEN_VOICE_ID=
 # speech_to_text (Scribe), whichever TTS provider; without it local files use Whisper.
 ```
 
-No other keys for math/technical. LLM steps run as Claude Code subagents under your subscription.
-
-Folio (humanities) only — image generation, roughly US$10–12 per 20-minute episode (4K plates):
-
-```env
-OPENAI_API_KEY=...                # plates, portraits, objects — requires gpt-image-2.5 (gpt-image-2.5-sunburst), no fallback
-GOOGLE_CLOUD_API_KEY=...          # Gemini: grounded maps; optional motion plates (Omni Flash)
-```
+No other keys. LLM steps run as Claude Code subagents under your subscription.

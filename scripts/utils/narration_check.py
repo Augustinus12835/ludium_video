@@ -277,8 +277,8 @@ def _hyphen_notation(text, math):
 
 def find_tts_issues(text: str, math: bool = True):
     """Return a list of (category, token) for every TTS-unfriendly token in `text`.
-    Empty list = clean. De-duplicated per (category, token). math=False (narration-only /
-    humanities scripts) skips the alias library's math-scope entries and the hyphen check."""
+    Empty list = clean. De-duplicated per (category, token). math=False (narration-only
+    scripts) skips the alias library's math-scope entries and the hyphen check."""
     if not text:
         return []
     seen = set()
