@@ -16,7 +16,7 @@ Narration comes from ElevenLabs, Cartesia, HeyGen or **Drama 3** (open weights, 
 
 - **[The Video That Made Itself](https://www.youtube.com/watch?v=x-iBXDS6faQ)**: the pipeline,
   explained by a video it made. *(It says you need an ElevenLabs subscription; the
-  provider is now your choice, and Drama 3 can run free — see below.)*
+  provider is now your choice.)*
 - The finished courses, with notebooks and exercises, are on [ludium.ai](https://ludium.ai); the videos
   are on the [Ludium YouTube channel](https://www.youtube.com/@LudiumAI).
 
@@ -63,15 +63,15 @@ Sources: a YouTube URL, a video or audio file, a PDF or Markdown book chapter, o
 `ELEVENLABS_API_KEY` with *Speech to Text* enabled for Scribe (~US$0.22/hour, pay as you go);
 without it, local files fall back to Whisper (`pip install openai-whisper`).
 
-## Free narration: Drama 3 on Modal
+## Drama 3 on Modal (the open-weights option)
 
 [Fish Audio Drama 3](https://huggingface.co/fishaudio/drama-3) clones a voice zero-shot from a few
 clips. `scripts/drama3_modal.py` runs it on a Modal H100 and force-aligns the words on the same GPU,
 so you get word timestamps as from a hosted provider. Every clip is also *heard back* in the same
 container (Whisper large-v3 + the aligner): a clip cut off, gone silent, or misread — a hyphen read
 as "minus", a garbled stretch of notation — is re-voiced automatically, and any take still misheard
-after 3 retakes is listed in `audio/stt_flags.json` for you to listen to. Modal's free **US$30/month** credit covers
-**about 50 ten-minute videos** when batched (`/run-pipeline` voices a whole lecture per session):
+after 3 retakes is listed in `audio/stt_flags.json` for you to listen to. `/run-pipeline` voices a
+whole lecture per session:
 
 | Cost (measured, Nov 2026) | |
 |---|---|
@@ -79,10 +79,11 @@ after 3 retakes is listed in `audio/stt_flags.json` for you to listen to. Modal'
 | Narration, start-up included | ~US$0.60 per 10 min (US$3.50 per hour) |
 | Hosted provider, for comparison | ~US$0.35 per 10 min |
 
-So it is free inside the monthly credit, not cheaper than a hosted voice beyond it. Frames go to the
-GPU one per call (several per call ran the container out of memory), which is what the time costs;
-the figure was measured before two idle-time fixes (reference clips sent once, denoise in the
-background) and should now be lower.
+It is not the cheap option: choose it for open weights and a voice you host yourself. Modal's
+US$30/month starter credit covers about 50 ten-minute videos. Frames go to the GPU one per call,
+because the hear-back listeners share its memory with the engine and several frames per call ran
+it out (Drama 3 on its own runs fine); that is most of the cost. The figure was measured before two
+idle-time fixes (reference clips sent once, denoise in the background) and should now be lower.
 
 **Setup, once:**
 

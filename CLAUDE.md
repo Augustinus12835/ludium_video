@@ -23,8 +23,8 @@ LLM step (clean, segment, script, verify_math, color_scheme, color_plan, manim c
 animate-render of pre-authored sources, compile, subtitle) and halts with the
 exact `render_step_prompt.py` command when it reaches a subagent-authored step.
 The only paid external service the pipeline needs is ONE TTS provider —
-ElevenLabs, Cartesia or HeyGen (`TTS_PROVIDER`) — or none: `drama3` runs open weights on Modal's
-US$30/month free GPU credit. ElevenLabs Scribe is optional, used only to
+ElevenLabs, Cartesia, HeyGen, or `drama3` (open weights on your own Modal GPU), chosen with
+`TTS_PROVIDER`. ElevenLabs Scribe is optional, used only to
 transcribe an audio/video file or a caption-less YouTube video.
 
 ## Project Structure
@@ -271,7 +271,8 @@ cloned zero-shot from 1–3 clips in `DRAMA3_REFS_DIR` (`ref_N.wav` + exact tran
 wav2vec2 CTC forced alignment of the narration's own tokens on the same GPU supplies the word
 timestamps (median ~54 ms from a hosted provider's). A session costs ~4–5 min of start-up
 (~US$0.30) and, measured over 124 sessions, about US$0.60 per 10 min of narration all in (frames
-go one per remote call — several per call ran the container out of memory — and the reference
+go one per remote call — the hear-back listeners share the GPU with the engine, and several
+frames per call ran it out of memory; Drama 3 alone runs fine — and the reference
 clips travel once per container), so **batch**: `tts_drama3_batch.py
 pipeline/<L1> [pipeline/<L2>]` voices every pending frame of every video in one session
 (narration gate per video, speaking-rate flags for a skipped/doubled sentence);

@@ -13,7 +13,7 @@ hear-back (Whisper large-v3 + the CTC model listen for misreads such as a hyphen
 a failing chunk is re-voiced in the same container, and a misread that survives the retakes is
 kept and listed in audio/stt_flags.json.
 
-Cost: Modal's Starter plan includes US$30/month of free compute. A session pays ~4-5 min of H100
+Cost: a session pays ~4-5 min of H100
 start-up (~US$0.30); all in, narration measured about US$0.60 per 10 min (frames go one per call),
 so batch videos into one session (scripts/tts_drama3_batch.py).
 

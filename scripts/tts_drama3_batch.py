@@ -28,8 +28,9 @@ import scripts.generate_tts_elevenlabs as tts
 from scripts.utils.narration_check import scan_video_narration, format_report
 
 RATE_RANGE = (1.5, 3.8)   # words per second outside this = listen to the frame
-PREFETCH_FRAMES = 1      # frames per remote call: a whole video (13 frames) in one call went CUDA OOM
-                         # in the container every time, and so did 6; one at a time runs clean
+PREFETCH_FRAMES = 1      # frames per remote call. With the hear-back listeners sharing the GPU, a whole
+                         # video (13 frames) in one call went CUDA OOM, and so did 6; one at a time runs
+                         # clean. Drama 3 without hear-back takes a full batch fine.
 CRAM_WINDOW, CRAM_RATE = 12, 6.5   # 12 words faster than this = truncated clip (8.9–13 w/s seen
                                    # on truncated frames; natural speech peaks ~4.8)
 

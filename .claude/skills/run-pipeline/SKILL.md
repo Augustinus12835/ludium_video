@@ -16,7 +16,7 @@ prompt each step needs; the subagent works from that plus what a blind API call 
 (codegen gets a render→look→fix loop, math verification runs SymPy itself). `pipeline.py` is
 called only for deterministic slices (`--from X --to Y`: transcribe, tts, animate-render,
 compile, subtitle). The only paid external calls are the TTS provider (`TTS_PROVIDER`: ElevenLabs,
-Cartesia, HeyGen, or Drama 3 on Modal's free monthly GPU credit) and, only for audio/video sources without captions, ElevenLabs Scribe. Use your most
+Cartesia, HeyGen, or Drama 3 on Modal) and, only for audio/video sources without captions, ElevenLabs Scribe. Use your most
 capable available model for every subagent, and pass it explicitly rather than relying on
 inheritance.
 
