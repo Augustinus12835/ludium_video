@@ -66,7 +66,6 @@ This guide defines the teaching and narration style for automated educational vi
 ### Efficient Speech Patterns
 - **Contractions:** Use (it's, we're, don't) but sparingly
 - **NO redundancy:** Say it once, move on
-- **NO rhetorical questions:** State facts directly
 - **NO pet abstractions:** "framing", "machinery", and "load-bearing" are overused across the
   channel — avoid them (unless literal); name the concrete thing instead
 - **NO patronizing emphasis:** "You need to understand...", "This is very important..." — just
@@ -173,7 +172,6 @@ Example:
    - "Imagine..." / "Picture this..."
    - "Have you ever wondered..."
    - "You might think..." / "You probably think..."
-   - Any rhetorical question as the first sentence
 
    Instead, open with a concrete fact, a specific number, a historical event, or a direct declarative statement. Jump straight into substance.
 2. **Build (Frames 1-3):** Establish foundations
@@ -193,11 +191,9 @@ Before finalizing any script, verify:
 - [ ] Word count per frame: seconds × 2.5 words
 
 **Word Economy:**
-- [ ] NO rhetorical questions
 - [ ] NO verbal cushioning or patronizing emphasis
 - [ ] NO pet abstractions ("framing", "machinery", "load-bearing")
-- [ ] Each concept stated ONCE
-- [ ] Frame 0 does NOT start with "What if", "Imagine", "Picture this", or any rhetorical question
+- [ ] Frame 0 does NOT start with "What if", "Imagine", "Picture this"
 - [ ] NO "It's not X, it's Y" (or variants like "not just X, but Y") — define directly instead
 
 **Precision:**

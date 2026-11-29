@@ -457,8 +457,9 @@ PLANNING_BLOCK = """0. **Plan the video before writing (work this out in your th
      opens the video (Hook)? Which foundational concepts must be established, in what order
      (Build)? What nuance, edge cases, or common confusions need addressing (Deepen)?
      What practical example or broader significance closes it (Apply/Synthesize)?
-   - Identify 2-3 misconceptions learners typically have about this topic and address them
-     in the narration where they naturally arise.
+   - The aim is engaging teaching with real value that is pedagogically sound: a learner
+     who knows the prerequisites should follow every step and come away understanding why,
+     not just what.
    - Cover ALL the key ideas, examples, and calculations from the SOURCE CONTENT — do not
      summarize away substance. The source is the ground truth for what this video teaches.
    - Generate an ORIGINAL "title" that captures the video's central argument or thesis —
@@ -543,8 +544,8 @@ SOURCE CONTENT (ground truth — the lecture material this video must teach):
 # documentation only and is NOT read by the pipeline (an earlier version
 # pretended to load it, then discarded the contents).
 STYLE_KEY_POINTS = """Key Style Points:
-- Concise conversational: every word earns its place; active voice; state each concept ONCE
-- No rhetorical questions, no verbal cushioning ("So what this means is...")
+- Concise conversational: every word earns its place; active voice
+- No verbal cushioning ("So what this means is...")
 - NO pet abstractions: "framing", "machinery", and "load-bearing" are overused across this \
 channel — do not use them (unless literal); name the concrete thing instead
 - NO "it's not X, it's Y" contrastives (any variant — "not just X, but Y", "X isn't Y; it's Z") \

@@ -92,6 +92,15 @@ The reviewer's effort goes to what needs judgement:
 - **Narration ↔ visual agreement** — counts, values and claims match; nothing important
   spoken but unshown or shown but never spoken; `metadata.frame_count == len(frames)`.
 - **Pedagogy** — prerequisite-first order, a real hook and synthesis.
+- **Hard to follow** — read as a learner who knows only the prerequisites and the previous
+  video, and flag the passages they would find puzzling: an argument that jumps, a step with
+  no reason given, a term used before it is explained, an abstract idea with nothing concrete
+  to hold on to. The difficulty is often INHERITED — the source is a textbook or a lecture,
+  not the best teacher on the topic — so flag it even where the script is faithful.
+  For each: location, the question the learner is left with ("why n − 1 and not n?"), and
+  the remedy — **slow down** (the missing step, a concrete case first) or an **analogy**.
+  Only flag real difficulty, not a checklist: most frames need nothing. The author writes
+  the fix.
 - **Mathematics** — the reviewer runs SymPy on each calculation.
 - **Fit and scroll** — measured, not guessed, with the shared prober:
 
@@ -221,7 +230,7 @@ venv/bin/python scripts/pipeline.py video <L>/Video-N --from tts --to tts --no-r
 
 With `TTS_PROVIDER=drama3` the orchestrator has normally voiced this video already in its batch
 (`tts_drama3_batch.py`, SKILL.md "Drama 3 batching"), so this slice finds every frame done; if
-it starts voicing, it opens its own Modal container (~3-4 min, ~US$0.27) — fine for one straggler.
+it starts voicing, it opens its own Modal container (~4-5 min, ~US$0.30) — fine for one straggler.
 If the pre-TTS narration gate halts it, triage per references/recovery.md ("narration
 check"); `SKIP_NARRATION_CHECK=1` only for a confirmed false positive.
 

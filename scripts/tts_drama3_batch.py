@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Voice several videos in ONE Drama 3 GPU session (TTS_PROVIDER=drama3, the cheap way).
 
-A Drama 3 session costs ~3-4 min of Modal H100 start-up (~US$0.25) and then ~15 s (~US$0.02) per
-10 min of narration, so voicing a lecture's videos together — or two small lectures together
-(run-pipeline: a lecture of <= 4 videos pairs with the next one) — is what makes it cheap; Modal's
-US$30/month of free credit then covers hundreds of videos. Every pending frame of every video
-goes out in one batch; each video is then written exactly as
+A Drama 3 session costs ~4-5 min of Modal H100 start-up (~US$0.30) whatever it voices, so voicing a
+lecture's videos together — or two small lectures together (run-pipeline: a lecture of <= 4 videos
+pairs with the next one) — is what keeps it cheap: about US$0.60 per 10 min of narration all in.
+Every pending frame of every video
+goes out in one session, one frame per remote call; each video is then written exactly as
 `generate_tts_elevenlabs.py --profile drama3` would write it (audio/frame_N.mp3,
 frame_N_timestamps.json, tts_meta.json), so `pipeline.py` sees tts COMPLETE and moves on.
 
@@ -28,6 +28,8 @@ import scripts.generate_tts_elevenlabs as tts
 from scripts.utils.narration_check import scan_video_narration, format_report
 
 RATE_RANGE = (1.5, 3.8)   # words per second outside this = listen to the frame
+PREFETCH_FRAMES = 1      # frames per remote call: a whole video (13 frames) in one call went CUDA OOM
+                         # in the container every time, and so did 6; one at a time runs clean
 CRAM_WINDOW, CRAM_RATE = 12, 6.5   # 12 words faster than this = truncated clip (8.9–13 w/s seen
                                    # on truncated frames; natural speech peaks ~4.8)
 
@@ -79,9 +81,9 @@ def main():
     if not plan:
         print("Nothing to voice." + (f" {len(blocked)} video(s) blocked by the narration gate." if blocked else ""))
         sys.exit(1 if blocked else 0)
-    texts, by_style = [], {}      # each video keeps its own style (tts_meta "style"; house style if new)
+    texts, by_style = [], {}      # each video keeps its own style and denoise setting (tts_meta; house setting if new)
     for vd, _, md, pend, tm in plan:
-        style = tts.drama3_video_style(vd / "audio")
+        style = (tts.drama3_video_style(vd / "audio"), tts.drama3_video_denoise(vd / "audio"))
         for f in pend:
             try:
                 t = tts.drama3_spoken(f.number, tts.clean_narration_text(
@@ -97,9 +99,12 @@ def main():
     failed = 0
     with tts._drama3_module().Session() as sess:
         tts._DRAMA3['session'] = sess
-        for style, ts in by_style.items():
-            for t, e in tts.drama3_prefetch(ts, style).items():
-                print(f"  ✗ Drama 3 failed: {e} — {t[:60]}...")
+        for (style, denoise), ts in by_style.items():
+            tts._DRAMA3['denoise'] = denoise
+            for i in range(0, len(ts), PREFETCH_FRAMES):
+                for t, e in tts.drama3_prefetch(ts[i:i + PREFETCH_FRAMES], style, defer=True).items():
+                    print(f"  ✗ Drama 3 failed: {e} — {t[:60]}...")
+        tts.drama3_flush()          # the denoise passes that ran behind the calls
         for vd, frames, math_data, _, tm in plan:
             print(f"\n=== {vd}" + (" (Drama 3 delivery tags)" if tm else ""))
             results = tts.generate_audio_for_frames(frames, str(vd / "audio"), math_data, tagged_map=tm)

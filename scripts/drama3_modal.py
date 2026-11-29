@@ -13,8 +13,8 @@ hear-back (Whisper large-v3 + the CTC model listen for misreads such as a hyphen
 a failing chunk is re-voiced in the same container, and a misread that survives the retakes is
 kept and listed in audio/stt_flags.json.
 
-Cost: Modal's Starter plan includes US$30/month of free compute. A session pays ~3-4 min of H100
-start-up (~US$0.25), then ~15 s (~US$0.02) per 10 min of narration with 16 requests in flight,
+Cost: Modal's Starter plan includes US$30/month of free compute. A session pays ~4-5 min of H100
+start-up (~US$0.30); all in, narration measured about US$0.60 per 10 min (frames go one per call),
 so batch videos into one session (scripts/tts_drama3_batch.py).
 
 Setup, once:
@@ -379,7 +379,10 @@ def _align(model, processor, audio16k, words, emission=None):
     return out
 
 
-@app.cls(gpu="H100", volumes={"/vol": vol}, timeout=3600, scaledown_window=300)
+# GPU fallback list: H100 first, H200 when Modal cannot schedule one (a session once sat 90 min
+# with no container). No A100: the engine's fp8 MoE kernels need Hopper — on an A100 the server
+# dies at start-up and Modal crash-loops the container.
+@app.cls(gpu=["H100", "H200"], volumes={"/vol": vol}, timeout=3600, scaledown_window=300)
 class Drama3:
     @modal.enter()
     def start(self):
@@ -413,15 +416,20 @@ class Drama3:
 
     @modal.method()
     def voice(self, refs: list, items: list) -> list:
-        """refs: [(wav bytes, transcript)]; items: [(key, text)]
+        """refs: [(wav bytes, transcript)], or None once this container holds them (the client sends
+        the clips with its first call only: re-sent on every one-frame call they kept the GPU waiting
+        on an upload; "NEED_REFS" comes back if a fresh container lacks them); items: [(key, text)]
         -> [(key, mp3|None, words|None, error|None, hear-back flags)]."""
         import io, concurrent.futures as cf
         import numpy as np, requests, soundfile as sf, librosa
-        if not self.refs_written:
+        if refs is not None:
             for i, (wav, _) in enumerate(refs):
                 open(f"/tmp/ref{i}.wav", "wb").write(wav)
+            self.references = [{"audio_path": f"/tmp/ref{i}.wav", "text": t} for i, (_, t) in enumerate(refs)]
             self.refs_written = True
-        references = [{"audio_path": f"/tmp/ref{i}.wav", "text": t} for i, (_, t) in enumerate(refs)]
+        elif not self.refs_written:
+            return "NEED_REFS"
+        references = self.references
         jobs = [(key, ci, chunk) for key, text in items for ci, chunk in enumerate(_chunks(text))]
 
         def one(job):
@@ -542,6 +550,7 @@ class Session:
         self._stack.enter_context(app.run())
         self._d = Drama3()
         self._refs = load_refs()
+        self._refs_sent = False
         return self
 
     def synthesize(self, items):
@@ -549,13 +558,20 @@ class Session:
         t0 = time.time()
         # spawn + short polls, not .remote(): a .remote() call left pending past ~2-3 min (the
         # container start alone is ~3 min) can die client-side with "Deadline exceeded".
-        call = self._d.voice.spawn(self._refs, list(items))
+        refs = None if self._refs_sent else self._refs      # the clips travel once per container
         while True:
-            try:
-                res = call.get(timeout=10)
-                break
-            except TimeoutError:
+            call = self._d.voice.spawn(refs, list(items))
+            while True:
+                try:
+                    res = call.get(timeout=10)
+                    break
+                except TimeoutError:
+                    continue
+            if isinstance(res, str) and res == "NEED_REFS":    # a new container took the call
+                refs = self._refs
                 continue
+            break
+        self._refs_sent = True
         print(f"  [drama3] {len(res)} clip(s) in {time.time() - t0:.0f}s (incl. any container start)")
         out, errs = {}, {}
         self.flags = {}                    # {key: [hear-back flags]} — misreads that survived the retakes

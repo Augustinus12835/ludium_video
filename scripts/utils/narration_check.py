@@ -29,10 +29,18 @@ It DETECTS only — it never rewrites text. False positives are expected and fin
   variable_a    "a one"/"a-two" (var a_1), or a bare variable a ("a times t", "a of t",
                 "a-t", "slope a.")          -> uppercase the variable ("A one"; "A times t", "A of t", "A t")
   sentence_a    sentence-initial "A" / "A hat" / "A X equals"  -> lead with the noun ("Matrix A times …")  [read as "uh"]
+  variable_letter bare lowercase `l` ("l times", "length l", "l.")
+                                            -> uppercase the variable ("L times", "length L")
+                                               [confusable with 1 and I; other lowercase letters
+                                                read fine and are deliberately NOT flagged]
   alias         sinh / mu hat / CAPM / i.e. -> the alias library's spoken form ("sinch",
                 "mew hat", "cap-M", "that is"); scripts/utils/tts_aliases.py is the table and
                 the subtitles compact the alias back. Math-scope entries (hyperbolics, mu /
                 rho / chi, V) are checked only in Manim scripts (frames with a frame_class).
+  decimal_zero  "two point zero", "one point five zero"
+                                            -> drop the padding ("two", "one point five")
+                                               [trailing zeros are meaningless spoken; a zero with
+                                                a digit after it is significant and stays]
 
 Spoken source per frame mirrors generate_tts_elevenlabs.get_natural_narration():
   - script.json frames[N].narration for every frame class (the norm since 2026-08-30 —
@@ -110,7 +118,7 @@ _SUFFIXED_ACRONYM = re.compile(r"\b([A-Z]{2,})(?:s|es|'s)\b")
 
 _ACRONYM_OK = {
     "JSON", "REST", "CRUD", "SQL", "ASIC", "RAID", "LASER", "RADAR", "SCUBA", "NATO",
-    "EBITDA", "EBIT", "COGS", "SAAS", "PAAS", "MAST", "HODL", "GAAP", "TARP",
+    "EBITDA", "EBIT", "COGS", "SAAS", "PAAS", "MAST", "HODL", "GAAP", "TARP", "VIX",
     "ALL", "NONE", "SINGLE", "TRUE", "FALSE", "VERIFY", "IF", "ELSE", "AND", "OR", "NOT",
     "ANYONECANPAY", "OK",
     # read-as-word mixed-case tokens (calibrated false positives of _MIXED_ACRONYM)
@@ -252,6 +260,69 @@ def _acronyms(text):
 
 
 # (category, finder) — each finder returns a list of offending substrings.
+# Trailing zeros in a spoken decimal. tts_rules.py mandates DROPPING them —
+# they are the slide's padding, meaningless once voiced: `1.1500` -> "one point one five",
+# `174.00` -> "one hundred seventy-four", `0.0050` -> "zero point zero zero five". A zero with a
+# further digit AFTER it is significant and stays ("one point zero five" = 1.05), so only a
+# decimal run ENDING in "zero"/"oh" is a violation. Requiring a number word before "point" keeps
+# the noun out ("at this point zero torque acts" never matches). Calibrated over
+# a 16,759-frame production corpus: 283 hits, 86 distinct, every one a padded decimal
+# ("one point five zero", "four point zero", "one point two zero").
+_DECIMAL_DIGIT = r"(?:zero|oh|one|two|three|four|five|six|seven|eight|nine)"
+_NUMBER_WORD = (r"(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|"
+                r"thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|"
+                r"forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|billion)")
+_DECIMAL_ZERO = re.compile(
+    r"\b" + _NUMBER_WORD + r"\b\s+point((?:\s+" + _DECIMAL_DIGIT + r")+)\b", re.I)
+
+
+def _decimal_zero(text):
+    out = []
+    for m in _DECIMAL_ZERO.finditer(text):
+        if m.group(1).split()[-1].lower() in ("zero", "oh"):
+            out.append(m.group(0))
+    return out
+
+
+# Bare lowercase single-letter variable `l`. Unlike `a`, most lowercase letters read correctly as
+# their own name, and the corpus proves it rather than assuming it: beside an operator word,
+# `x` occurs 5,438 times, `t` 1,532, `y` 1,438, `n` 813 — all shipped clean across ~1,600 scripts.
+# So this is NOT a general "uppercase every variable" style check; flagging those would halt every
+# video. `l` is the letter that actually fails: it is confusable with the digit 1 and capital I,
+# and tts_rules.py requires single-letter variables uppercase. One video shipped seven
+# lowercase `l`s past a clean gate before the rule was applied by hand.
+# Calibrated over a 16,759-frame production corpus: lowercase `l` beside an operator occurs
+# ONCE (a genuine variable, "is l minus the quantity x-sub-b"); before clause punctuation it
+# appears only inside letter-naming prose ("del, spelled d, e, l"), which the guard drops.
+# `o` was considered and EXCLUDED: its 3 hits are all hyphen-bound subscripts ("m-sub-o") or
+# Latin lessons naming the letter — no defect to catch, so adding it would be pure noise.
+# The set is a constant so another letter can be added if one starts failing.
+_BARE_LETTER_VARS = "l"
+_BARE_LETTER_OPS = (r"times|squared|cubed|of|equals|over|plus|minus|divided|"
+                    r"tangent|tan|sine|sin|cosine|cos")
+# NOTE: a hyphen shape ("l-t") was tried and REMOVED. In the corpus it matched only `l-n` —
+# the natural logarithm spelled letter-by-letter, which is exactly what the initialism rule
+# REQUIRES — 28 false positives and not one genuine product. (The hyphen itself
+# is the `hyphen` category's business: "l-n" is written "l n".)
+_BARE_LETTER = re.compile(
+    r"\b([" + _BARE_LETTER_VARS + r"]) (?:" + _BARE_LETTER_OPS + r")\b"
+    r"|\b(?:length|width|height|distance|side|span) ([" + _BARE_LETTER_VARS + r"])\b"
+    r"|\b([" + _BARE_LETTER_VARS + r"])(?=[.,;:])")
+
+# Prose that is NAMING the letter rather than using it as a variable.
+_LETTER_TALK = re.compile(r"spell|letter|alphabet", re.I)
+
+
+def _bare_letter_var(text):
+    out = []
+    for m in _BARE_LETTER.finditer(text):
+        if _LETTER_TALK.search(text[max(0, m.start() - 60):m.start()]):
+            continue
+        out.append(m.group(0))
+    return out
+
+
+# (category, finder) — each finder returns a list of offending substrings.
 _DETECTORS = [
     ("numeral", _NUMERAL.findall),
     ("greek", _GREEK.findall),
@@ -264,6 +335,8 @@ _DETECTORS = [
     ("variable_a", _variable_a),
     ("variable_a", _bare_variable_a),
     ("sentence_a", _sentence_a),
+    ("variable_letter", _bare_letter_var),
+    ("decimal_zero", _decimal_zero),
 ]
 
 

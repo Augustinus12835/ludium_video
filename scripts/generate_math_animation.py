@@ -605,6 +605,43 @@ REQUIREMENTS:
 Return the complete Python code starting with `from manim import *`."""
 
 
+def prepare_scene_file(scene_code: str, tmpdir: str) -> str:
+    """Write `scene_code` to `tmpdir/scene.py` exactly as a render sees it: referenced
+    images/SVGs copied beside it, the T1/textcomp preamble injected. Returns the path.
+    Shared by render_manim_scene() and the audit's dry-run timeline
+    (scripts/utils/manim_timeline.py), so both run the same scene."""
+    # Copy any referenced images/SVGs into the temp dir so Manim can find them.
+    # Scan for ImageMobject("...") and SVGMobject("...") paths.
+    import re as _re
+    for pattern in [r'ImageMobject\(["\'](.+?)["\']\)', r'SVGMobject\(["\'](.+?)["\']\)']:
+        for match in _re.finditer(pattern, scene_code):
+            file_path = match.group(1)
+            if os.path.isabs(file_path) and os.path.exists(file_path):
+                local_name = os.path.basename(file_path)
+                shutil.copy2(file_path, os.path.join(tmpdir, local_name))
+                scene_code = scene_code.replace(file_path, local_name)
+
+    # Manim's default tex template loads only amsmath/amssymb under OT1 font
+    # encoding. Code/technical frames routinely reach for text symbols it lacks
+    # — \textquotedbl (double quotes in code strings), \textbackslash,
+    # \texttrademark, \textdegree — each of which fails "latex error converting
+    # to dvi". T1 fontenc (cm-super provides the fonts) makes \textquotedbl et al.
+    # available, and textcomp defines the rest. Inject both once for every render.
+    if "textcomp" not in scene_code:
+        scene_code = scene_code.replace(
+            "from manim import *",
+            'from manim import *\n'
+            'config.tex_template.add_to_preamble('
+            'r"\\usepackage[T1]{fontenc}" + "\\n" + r"\\usepackage{textcomp}")',
+            1,
+        )
+
+    scene_file = os.path.join(tmpdir, "scene.py")
+    with open(scene_file, 'w', encoding='utf-8') as f:
+        f.write(scene_code)
+    return scene_file
+
+
 def render_manim_scene(
     scene_code: str,
     output_path: str,
@@ -620,36 +657,7 @@ def render_manim_scene(
     Returns (success, message).
     """
     with tempfile.TemporaryDirectory() as tmpdir:
-        # Copy any referenced images/SVGs into the temp dir so Manim can find them.
-        # Scan for ImageMobject("...") and SVGMobject("...") paths.
-        import re as _re
-        for pattern in [r'ImageMobject\(["\'](.+?)["\']\)', r'SVGMobject\(["\'](.+?)["\']\)']:
-            for match in _re.finditer(pattern, scene_code):
-                file_path = match.group(1)
-                if os.path.isabs(file_path) and os.path.exists(file_path):
-                    local_name = os.path.basename(file_path)
-                    shutil.copy2(file_path, os.path.join(tmpdir, local_name))
-                    scene_code = scene_code.replace(file_path, local_name)
-
-
-        # Manim's default tex template loads only amsmath/amssymb under OT1 font
-        # encoding. Code/technical frames routinely reach for text symbols it lacks
-        # — \textquotedbl (double quotes in code strings), \textbackslash,
-        # \texttrademark, \textdegree — each of which fails "latex error converting
-        # to dvi". T1 fontenc (cm-super provides the fonts) makes \textquotedbl et al.
-        # available, and textcomp defines the rest. Inject both once for every render.
-        if "textcomp" not in scene_code:
-            scene_code = scene_code.replace(
-                "from manim import *",
-                'from manim import *\n'
-                'config.tex_template.add_to_preamble('
-                'r"\\usepackage[T1]{fontenc}" + "\\n" + r"\\usepackage{textcomp}")',
-                1,
-            )
-
-        scene_file = os.path.join(tmpdir, "scene.py")
-        with open(scene_file, 'w', encoding='utf-8') as f:
-            f.write(scene_code)
+        scene_file = prepare_scene_file(scene_code, tmpdir)
 
         # Render with Manim
         cmd = [

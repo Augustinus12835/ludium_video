@@ -116,6 +116,8 @@ in `scripts/utils/narration_check.py` and `scripts/utils/tts_rules.py`. Summary:
 | `acronym` | spaced letters ("U T X O"; allowlisted ones aren't flagged). Includes mixed-case initialisms — "VaR" is voiced "var", so write "value at risk"; also "CVaR", "DoS" — and plural/possessive forms ("UTXOs" → "U T X Os") |
 | `code_token` | spoken prose ("my func", "is equal to") |
 | `variable_a` | uppercase the variable: "A one", "A times t", "slope A" (lowercase `a` reads as the article; only `a` collides) |
+| `variable_letter` | uppercase a bare lowercase `l`: "L times", "length L" (confusable with 1 and I; other lowercase letters are not flagged) |
+| `decimal_zero` | drop trailing zeros: "two point zero" → "two", "one point five zero" → "one point five" ("one point zero five" stays) |
 | `sentence_a` | rephrase so "A" isn't the first word ("Matrix A times…") |
 
 Preferred notation forms (never flagged): `Ax`→"A X", `A_x`→"A X", `sigma_n`→"sigma N",

@@ -69,7 +69,7 @@ provider's `*_VOICE_ID`) — pass no `--voice-id`/`--profile`.
   render, compile, subtitle and frame audit.
 
 **Drama 3 batching (`TTS_PROVIDER=drama3`).** A session costs ~3-4 min of Modal H100 start-up
-(~US$0.25) and then ~US$0.02 per 10 min of narration, so TTS runs once per batch, not per video:
+(~US$0.30) and about US$0.60 per 10 min of narration all in, so TTS runs once per batch, not per video:
 
 - **A batch = the lecture/unit being run — and, when it has ≤ 4 videos, the NEXT lecture/unit
   too** (run Phase A + B1 for both without asking; the next one has to be made anyway). At most
@@ -188,7 +188,9 @@ B1 is a conversation with one scripting agent:
 2. Run `scripts/audit_script.py pipeline/<L>/Video-N --siblings` yourself (seconds; tiered
    BLOCK/CHECK — cue uniqueness, margins, gaps, scope gate, TTS, metadata, sibling overlap).
    Then spawn one clean-context reviewer with that output and tell it not to redo those checks;
-   its effort goes to the maths, fit simulation, source fidelity, pedagogy and prose. Relay the
+   its effort goes to the maths, fit simulation, source fidelity, pedagogy, passages that are
+   hard to follow (often inherited from the source; remedy = slow down or an analogy) and prose.
+   Relay the
    combined issue list to the scripting agent via `SendMessage`; it applies every content fix.
    You may apply purely mechanical fixes (frame numbering, `metadata.frame_count`) yourself.
    At most 2 rounds.

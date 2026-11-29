@@ -71,14 +71,18 @@ so you get word timestamps as from a hosted provider. Every clip is also *heard 
 container (Whisper large-v3 + the aligner): a clip cut off, gone silent, or misread — a hyphen read
 as "minus", a garbled stretch of notation — is re-voiced automatically, and any take still misheard
 after 3 retakes is listed in `audio/stt_flags.json` for you to listen to. Modal's free **US$30/month** credit covers
-**~500 ten-minute videos** when batched (`/run-pipeline` voices a whole lecture per session):
+**about 50 ten-minute videos** when batched (`/run-pipeline` voices a whole lecture per session):
 
-| Cost (Oct 2026) | |
+| Cost (measured, Nov 2026) | |
 |---|---|
-| Session start-up (~3–4 min) | ~US$0.25 per batch |
-| Narration | ~US$0.02 per 10 min |
-| 10-min video, alone / in a batch of ~8 | ~US$0.27 / ~US$0.05 |
-| Hosted provider, for comparison | ~US$0.35 |
+| Session start-up (~4–5 min) | ~US$0.30 per batch |
+| Narration, start-up included | ~US$0.60 per 10 min (US$3.50 per hour) |
+| Hosted provider, for comparison | ~US$0.35 per 10 min |
+
+So it is free inside the monthly credit, not cheaper than a hosted voice beyond it. Frames go to the
+GPU one per call (several per call ran the container out of memory), which is what the time costs;
+the figure was measured before two idle-time fixes (reference clips sent once, denoise in the
+background) and should now be lower.
 
 **Setup, once:**
 
@@ -87,7 +91,9 @@ after 3 retakes is listed in `audio/stt_flags.json` for you to listen to. Modal'
 3. Add 1–3 clips to `inputs/voice/drama3_refs/`: `ref_1.wav` + `ref_1.txt` (exact transcript),
    ≤ 60 s of clean speech each. Say any rare names in a clip, or they may vary.
 4. `TTS_PROVIDER=drama3` in `.env`. Optional: `DRAMA3_TAGS=1` lets a subagent add inline stress
-   (`<emphasis>`, `<slow>`, `[pause]`) without changing the words.
+   (`<emphasis>`, `<slow>`, `[pause]`) without changing the words. Optional: `DRAMA3_DENOISE=1`
+   removes the faint hiss and tone Drama 3 lays under its speech (DeepFilterNet3 on your own
+   machine, free; one-time setup in `scripts/utils/denoise.py`).
 
 Licence: [Fish Audio Community License](https://huggingface.co/fishaudio/drama-3). Free for
 commercial use under US$500k annual revenue, with a "Built with Fish Audio" credit. Clone only

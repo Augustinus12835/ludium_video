@@ -354,6 +354,14 @@ def _try_year(toks: List[_Tok], i: int) -> Optional[Tuple[int, str]]:
     twenty-four -> 2024. Returns (end_index, text)."""
     n = len(toks)
     a = _word_number_value(_hyphen_parts(toks[i].core))
+    if a is not None and 1 <= a <= 9 and not toks[i].trail and i + 1 < n \
+            and not toks[i + 1].lead and not toks[i + 1].trail:
+        # ancient year "three thirty-three B C" -> 333: only with the era letters right after
+        b = _word_number_value(_hyphen_parts(toks[i + 1].core))
+        if b is not None and 10 <= b <= 99 and i + 2 < n \
+                and toks[i + 2].core.upper() in ('B', 'BC') and not toks[i + 2].lead:
+            return i + 2, f'{a * 100 + b}'
+        return None
     if a is None or not (10 <= a <= 29) or toks[i].trail or \
             i + 1 >= n or toks[i + 1].lead:
         return None
@@ -599,7 +607,8 @@ _COMBINING_CIRCUMFLEX = '\u0302'
 # Spoken letter pairs that are a conventional lowercase PRODUCT, not a subscript. Only these are
 # rewritten: every other "X-Y" / "X Y" pair in the corpus is a subscript ("A_x" -> "A X"), and
 # joining those would assert a product that isn't there. Corpus: M-G 105, M-V 8, M-A 2.
-_CONVENTIONAL_PRODUCTS = {('M', 'G'): 'mg', ('M', 'V'): 'mv', ('M', 'A'): 'ma'}
+_CONVENTIONAL_PRODUCTS = {('M', 'G'): 'mg', ('M', 'V'): 'mv', ('M', 'A'): 'ma',
+                          ('P', 'H'): 'pH'}   # chemistry pH, spoken "P H"
 
 _TRIG_NAMES = {'sine': 'sin', 'cosine': 'cos', 'tangent': 'tan', 'secant': 'sec'}
 
@@ -667,7 +676,13 @@ def _pass_letter_size(toks: List[_Tok]) -> None:
         if size in ('little', 'big') and not t.trail and not nxt.lead and not t.mathy \
                 and _is_single_letter(head) and head.isupper():
             letter = head.lower() if size == 'little' else head
-            _merge(toks, i, i + 2, letter + nxt.core[1:], mathy=True)
+            # "big Y one" -> Y₁: the merged token is mathy, so the subscript pass would skip it
+            if nxt.core == head and not nxt.trail and i + 2 < len(toks) \
+                    and not toks[i + 2].lead and toks[i + 2].core.lower() in _UNITS:
+                _merge(toks, i, i + 3, letter + _SUB_DIGITS[_UNITS[toks[i + 2].core.lower()]],
+                       mathy=True)
+            else:
+                _merge(toks, i, i + 2, letter + nxt.core[1:], mathy=True)
         i += 1
 
 
@@ -1211,6 +1226,8 @@ _SELF_TESTS = [
     ('C one is a constant', True, '', 'C₁ is a constant'),
     ('mew-hat and mew hat and theta hat, mew one, kai squared', True, '', 'μ̂ and μ̂ and θ̂, μ₁, χ²'),
     ('divided by r one two squared, m one m two', True, '', 'divided by r₁₂², m₁ m₂'),
+    ('November, three thirty-three B C. Three thirty men', False, '', 'November, 333 BC. Three thirty men'),
+    ('so big Y one is cosh, little A two, the big A is', True, '', 'so Y₁ is cosh, a₂, the A is'),
     # density δ vs increment Δ
     ('the double integral over R of delta d A', True, '', 'the double integral over R of δ dA'),
     ('of delta d A, the density, delta, times the area', True, '', 'of δ dA, the density, δ, times the area'),

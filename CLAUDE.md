@@ -232,7 +232,10 @@ generated if TTS-unfriendly tokens survive in the spoken narration — raw
 numerals, Greek letters, math symbols, hex strings, unspaced differentials,
 hyphen-bound notation (`hyphen`: `T-v` must be `T v`, `delta-X` `delta X`, `A-one`
 `A one`; Manim scripts only), bare initialisms, code tokens, the
-lowercase variable `a`, sentences starting with the name `A`, and a written form the alias
+lowercase variable `a`, sentences starting with the name `A`, a bare lowercase `l`
+(`variable_letter`: confusable with `1`/`I`; other lowercase letters read fine and are not
+flagged), trailing zeros in a spoken decimal (`decimal_zero`: "two point zero" must be "two"),
+and a written form the alias
 library respells (`alias`: sinh → "sinch", mu hat → "mew hat", CAPM → "cap-M"; math-scope
 entries only in Manim scripts). `scripts/utils/narration_check.py` scans the same source TTS
 reads and reports offenders by category; it detects only, never rewrites. Fix
@@ -266,8 +269,10 @@ sglang-omni on one Modal H100 (`scripts/drama3_modal.py`: image, warm container,
 cloned zero-shot from 1–3 clips in `DRAMA3_REFS_DIR` (`ref_N.wav` + exact transcript `ref_N.txt`,
 ≤ 60 s each; their hash is the voice id in `tts_meta.json`). The server returns audio only;
 wav2vec2 CTC forced alignment of the narration's own tokens on the same GPU supplies the word
-timestamps (median ~54 ms from a hosted provider's). A session costs ~3–4 min of start-up
-(~US$0.25), then ~US$0.02 per 10 min of narration, so **batch**: `tts_drama3_batch.py
+timestamps (median ~54 ms from a hosted provider's). A session costs ~4–5 min of start-up
+(~US$0.30) and, measured over 124 sessions, about US$0.60 per 10 min of narration all in (frames
+go one per remote call — several per call ran the container out of memory — and the reference
+clips travel once per container), so **batch**: `tts_drama3_batch.py
 pipeline/<L1> [pipeline/<L2>]` voices every pending frame of every video in one session
 (narration gate per video, speaking-rate flags for a skipped/doubled sentence);
 `generate_tts_elevenlabs.py` batches one video's frames; `fix_tts_sentence.py` re-voices in a
@@ -367,7 +372,9 @@ fallback transcription — compile and subtitle must run serially.
 | `generate_subtitles.py` | SRT subtitles from stored word timestamps (Scribe fallback) |
 | `audit_script.py` | Mechanical script QA before review: cues, margins, gaps, scope gate, TTS (`--self-test`) |
 | `audit_figure_updates.py` | Dated-lecture gate: trace every `figure_updates.json` refresh into `content_cleaned.txt`, require `source_url` (`--self-test`) |
-| `audit_frames.py` | Frame visual-QA: contact sheets + full-res busy-moment stills |
+| `audit_frames.py` | Frame visual-QA: contact sheet with one tile per settled layout (`#play L<line>`) + full-res busy-moment stills + holds ≥ 6 s |
+| `utils/manim_timeline.py` | Dry-run a frame's play timeline: start/end, source line, waits — feeds `audit_frames.py` (`--self-test`) |
+| `utils/denoise.py` | Optional DeepFilterNet3 pass for Drama 3 clips (`DRAMA3_DENOISE=1`; own `venv-dfn`, sample-exact) |
 | `utils/narration_check.py` | Pre-TTS gate: detects TTS-unsafe tokens in spoken narration |
 | `utils/manim_probe.py` | Shared Manim probes: scroll sim, width, Tex compile, glyph parity (`--self-test`) |
 | `utils/tts_rules.py` | Canonical TTS spell-out rule blocks injected into script prompts |

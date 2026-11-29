@@ -24,7 +24,7 @@ load_dotenv(PROJECT_ROOT / ".env")
 
 # Batch Scribe model (scribe_v2 verified available on this plan 2026-08-15);
 # override via ELEVENLABS_STT_MODEL.
-DEFAULT_STT_MODEL = os.getenv("ELEVENLABS_STT_MODEL", "scribe_v2")
+DEFAULT_STT_MODEL = os.getenv("ELEVENLABS_STT_MODEL", "scribe_v3")
 
 # Long files upload slowly and transcribe server-side in one blocking call —
 # allow up to an hour before the HTTP client gives up.

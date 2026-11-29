@@ -132,7 +132,7 @@ def check_provider_config() -> None:
 
 # Drama 3 (open weights on Modal): one warm container per process; frames are voiced in batches
 # (drama3_prefetch) and served to the per-frame calls from a cache.
-_DRAMA3 = {'session': None, 'cache': {}, 'style': '',
+_DRAMA3 = {'session': None, 'cache': {}, 'style': '', 'denoise': False,
            'flags': {}, 'last_flags': []}   # hear-back flags of takes kept despite a misread (drama3_modal)
 # House style: OFF by default. A fixed line-level direction such as `[a calm, engaged lecturer
 # working through the algebra at the board]` can prefix every Drama 3 request; next to videos
@@ -141,6 +141,12 @@ _DRAMA3 = {'session': None, 'cache': {}, 'style': '',
 # rejects authored prefixes). Recorded in tts_meta.json "style": a video keeps the style it was
 # voiced with, so resumes and sentence fixes match.
 DRAMA3_STYLE = os.getenv('DRAMA3_STYLE', '').strip()
+# Denoise: OFF by default. Drama 3 lays a faint hiss and a steady tone under everything it voices
+# (audible in pauses on a phone speaker). DRAMA3_DENOISE=1 passes every new clip through
+# DeepFilterNet3 (scripts/utils/denoise.py: its own venv-dfn, sample-exact, so timestamps and cues
+# are untouched). Recorded in tts_meta.json "denoise": a video keeps what it was voiced with, so a
+# sentence fix never drops a clean sentence into noisy audio or the reverse.
+DRAMA3_DENOISE = os.getenv('DRAMA3_DENOISE', '').strip().lower() in ('1', 'true', 'yes')
 
 
 def drama3_video_style(audio_dir) -> str:
@@ -150,6 +156,14 @@ def drama3_video_style(audio_dir) -> str:
     if have_audio:
         return (meta or {}).get('style', '')
     return DRAMA3_STYLE
+
+
+def drama3_video_denoise(audio_dir) -> bool:
+    """Whether a video's clips are denoised: as recorded once it holds audio, else DRAMA3_DENOISE."""
+    have_audio = Path(audio_dir).exists() and any(Path(audio_dir).glob('frame_*.mp3'))
+    if have_audio:
+        return bool((read_tts_meta(audio_dir) or {}).get('denoise'))
+    return DRAMA3_DENOISE
 
 
 def _drama3_module():
@@ -210,22 +224,54 @@ def _restore_words(words, text):
     return _restore_hyphen_tokens(words, _drama3_module().spoken_text(text).split(), "drama3")
 
 
-def drama3_prefetch(texts, style=None):
+_DRAMA3_PENDING = []      # futures of background denoise passes (drama3_prefetch defer=True)
+_DRAMA3_POOL = None
+
+
+def drama3_flush():
+    """Wait for every deferred denoise pass; their clips are in the cache afterwards."""
+    while _DRAMA3_PENDING:
+        _DRAMA3_PENDING.pop(0).result()
+
+
+def drama3_prefetch(texts, style=None, defer=False):
     """Voice every text in one batch (in `style`, default the active one); call_drama3_api then
-    serves them from the cache. Returns {text: error} for any that failed."""
+    serves them from the cache. Returns {text: error} for any that failed.
+    defer=True runs the local denoise pass (when on) in a background thread and returns at once,
+    so a batch sends its next call while the last one is cleaned — the GPU is billed while it
+    waits; drama3_flush() collects them."""
+    global _DRAMA3_POOL
+    if not defer:
+        drama3_flush()
     style = _DRAMA3['style'] if style is None else style
     todo = [t for t in dict.fromkeys(texts) if t and (style, t) not in _DRAMA3['cache']]
     if not todo:
         return {}
     sess = drama3_session()
     out, errs = sess.synthesize([(i, _styled(_wire_text(t), style)) for i, t in enumerate(todo)])
-    flags = getattr(sess, 'flags', {})
-    for i, t in enumerate(todo):
-        if i in out:
-            mp3, words = out[i]
-            _DRAMA3['cache'][(style, t)] = (mp3, _restore_words(words, t))
-            if flags.get(i):
-                _DRAMA3['flags'][(style, t)] = flags[i]
+    flags = dict(getattr(sess, 'flags', {}))
+    denoise = _DRAMA3['denoise']
+
+    def store(out=out):
+        if denoise and out:
+            from scripts.utils.denoise import deepfilter_mp3s
+            keys = list(out)
+            clean = deepfilter_mp3s([out[k][0] for k in keys])
+            out = {k: (m, out[k][1]) for k, m in zip(keys, clean)}
+        for i, t in enumerate(todo):
+            if i in out:
+                mp3, words = out[i]
+                _DRAMA3['cache'][(style, t)] = (mp3, _restore_words(words, t))
+                if flags.get(i):
+                    _DRAMA3['flags'][(style, t)] = flags[i]
+
+    if defer and denoise and out:
+        if _DRAMA3_POOL is None:
+            from concurrent.futures import ThreadPoolExecutor
+            _DRAMA3_POOL = ThreadPoolExecutor(1)
+        _DRAMA3_PENDING.append(_DRAMA3_POOL.submit(store))
+    else:
+        store()
     return {todo[i]: e for i, e in errs.items()}
 
 
@@ -306,6 +352,9 @@ def current_tts_meta() -> Dict:
         meta['expressiveness'] = HEYGEN_EXPRESSIVENESS
     if PROVIDER == 'drama3':
         meta['style'] = _DRAMA3['style']
+        if _DRAMA3['denoise']:
+            from scripts.utils.denoise import METHOD
+            meta['denoise'] = METHOD
     return meta
 
 
@@ -327,6 +376,7 @@ def apply_tts_meta(meta: Dict) -> None:
         HEYGEN_EXPRESSIVENESS = float(meta.get('expressiveness', HEYGEN_EXPRESSIVENESS))
     if PROVIDER == 'drama3':
         _DRAMA3['style'] = meta.get('style', '')     # fixes re-voice in the video's own style
+        _DRAMA3['denoise'] = bool(meta.get('denoise'))
 
 
 _client = None
@@ -729,6 +779,7 @@ def generate_audio_for_frames(frames: List[TTSFrame], output_dir: str, math_data
     # provider/voice was requested explicitly — then a mismatch is refused, never mixed.
     if PROVIDER == 'drama3':
         _DRAMA3['style'] = drama3_video_style(output_dir)
+        _DRAMA3['denoise'] = drama3_video_denoise(output_dir)
     meta = read_tts_meta(output_dir)
     have_audio = any(f.startswith('frame_') and f.endswith('.mp3') for f in os.listdir(output_dir))
     if meta and not have_audio:
